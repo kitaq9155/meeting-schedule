@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KTMC Meeting Schedule</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 10px;
+  font-family: Arial, Helvetica, sans-serif;
+  background: transparent;
+  color: #004165;
+}
+
+#schedule {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.event {
+  display: flex;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #dce3e6;
+  border-radius: 12px;
+  padding: 18px 15px;
+  margin-bottom: 12px;
+}
+
+.date {
+  min-width: 90px;
+  text-align: center;
+  color: #772432;
+  font-size: 23px;
+  font-weight: bold;
+}
+
+.day {
+  font-size: 14px;
+  margin-top: 4px;
+}
+
+.details {
+  flex: 1;
+  padding-left: 16px;
+  border-left: 1px solid #dddddd;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-size: 19px;
+  font-weight: bold;
+  margin-bottom: 7px;
+}
+
+.time {
+  font-size: 15px;
+  color: #555555;
+}
+
+.message {
+  text-align: center;
+  padding: 25px;
+  background: #ffffff;
+  border-radius: 12px;
+}
+
+@media (max-width: 480px) {
+  .event {
+    padding: 15px 10px;
+  }
+
+  .date {
+    min-width: 70px;
+    font-size: 20px;
+  }
+
+  .details {
+    padding-left: 12px;
+  }
+
+  .name {
+    font-size: 16px;
+  }
+
+  .time {
+    font-size: 13px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div id="schedule">
+  <div class="message">
+    Meeting schedule is being prepared.
+  </div>
+</div>
+
+<script>
+
+const CALENDAR_ID =
+  "a90fc644a4213723f08fb0348f0e885c2f34539c18269a2ea6d49f68ea0e0cc5@group.calendar.google.com";
+
+const API_KEY = "YOUR_API_KEY";
+
+const schedule = document.getElementById("schedule");
+
+function formatDate(value) {
+  const date = new Date(value);
+  return new Intl.DateTimeFormat("en-US", {
+    month: "numeric",
+    day: "numeric",
+    timeZone: "Asia/Tokyo"
+  }).format(date);
+}
+
+function formatDay(value) {
+  return new Intl.DateTimeFormat("en-US", {
+    weekday: "short",
+    timeZone: "Asia/Tokyo"
+  }).format(new Date(value));
+}
+
+function formatTime(value) {
+  return new Intl.DateTimeFormat("en-GB", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Tokyo"
+  }).format(new Date(value));
+}
+
+function showMessage(message) {
+  schedule.replaceChildren();
+  const box = document.createElement("div");
+  box.className = "message";
+  box.textContent = message;
+  schedule.appendChild(box);
+}
+
+function createElement(className, text) {
+  const element = document.createElement("div");
+  element.className = className;
+  element.textContent = text;
+  return element;
+}
+
+async function loadEvents() {
+
+  if (API_KEY === "YOUR_API_KEY") {
+    showMessage("Meeting schedule is being prepared.");
+    return;
+  }
+
+  try {
+
+    const url = new URL(
+      "https://www.googleapis.com/calendar/v3/calendars/" +
+      encodeURIComponent(CALENDAR_ID) + "/events"
+    );
+
+    url.search = new URLSearchParams({
+      key: API_KEY,
+      timeMin: new Date().toISOString(),
+      singleEvents: "true",
+      orderBy: "startTime",
+      maxResults: "4",
+      timeZone: "Asia/Tokyo"
+    });
+
+    const response = await fetch(url, {
+      credentials: "omit"
+    });
+
+    if (!response.ok) {
+      throw new Error("Calendar loading error");
+    }
+
+    const data = await response.json();
+    schedule.replaceChildren();
+
+    if (!data.items || data.items.length === 0) {
+      showMessage("No upcoming meetings.");
+      return;
+    }
+
+    data.items.forEach(event => {
+
+      const allDay = !event.start.dateTime;
+
+      const start = allDay
+        ? event.start.date + "T00:00:00+09:00"
+        : event.start.dateTime;
+
+      const time = allDay
+        ? "Time & Venue: To be announced"
+        : formatTime(event.start.dateTime) +
+          " – " +
+          formatTime(event.end.dateTime);
+
+      const card = createElement("event", "");
+      const date = createElement("date", formatDate(start));
+      const day = createElement("day", "(" + formatDay(start) + ")");
+
+      date.appendChild(day);
+
+      const details = createElement("details", "");
+      const name = createElement(
+        "name",
+        event.summary || "Meeting"
+      );
+
+      details.appendChild(name);
+      details.appendChild(createElement("time", time));
+
+      card.appendChild(date);
+      card.appendChild(details);
+
+      schedule.appendChild(card);
+
+    });
+
+  } catch (error) {
+    showMessage(
+      "Unable to load the meeting schedule. Please contact us."
+    );
+  }
+}
+
+loadEvents();
+
+</script>
+
+</body>
+</html>
